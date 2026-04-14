@@ -1,0 +1,81 @@
+"""
+Hybrid Search Agent
+Orchestrates:
+  1. QueryExpander  — LLM expands user query into variants + semantic keywords
+  2. HybridSearchService — fans out to ArXiv + Semantic Scholar + OpenAlex
+  3. RankingService — composite score (relevance + recency + citations + source)
+  4. AnalyticsService — computes summary stats for the Insights page
+"""
+import sys
+from app.services.arxiv_service import ArxivService
+from app.services.semantic_service import SemanticService
+from app.services.openalex_service import OpenAlexService
+from app.services.analytics_service import AnalyticsService
+from app.services.ranking_service import RankingService
+from app.services.hybrid_search_service import HybridSearchService
+from app.services.query_expander import QueryExpander
+
+
+class SearchAgent:
+    def __init__(self):
+        self.arxiv_service    = ArxivService()
+        self.semantic_service = SemanticService()
+        self.openalex_service = OpenAlexService()
+        self.analytics_service = AnalyticsService()
+        self.ranking_service  = RankingService()
+        self.query_expander   = QueryExpander()
+        self.hybrid_service   = HybridSearchService(
+            arxiv_service    = self.arxiv_service,
+            semantic_service = self.semantic_service,
+            openalex_service = self.openalex_service,
+        )
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def search(self, query: str, page: int = 1, per_page: int = 10) -> dict:
+        """
+        Hybrid search pipeline:
+          query → expand → multi-source fan-out → deduplicate
+                → semantic score → rank → paginate → analytics
+        """
+
+        # 1. Query expansion via LLM
+        print(f"[SearchAgent] Expanding query: {query!r}", file=sys.stderr)
+        expanded = self.query_expander.expand(query)
+        print(
+            f"[SearchAgent] Expanded to {len(expanded['expanded_queries'])} variants: "
+            f"{expanded['expanded_queries']}",
+            file=sys.stderr,
+        )
+
+        # 2. Hybrid multi-source search (fetch generously, paginate after ranking)
+        fetch_per_source = max(per_page, 15)
+        all_papers = self.hybrid_service.search(
+            expanded=expanded,
+            per_source=fetch_per_source,
+        )
+        print(f"[SearchAgent] Raw pool size (pre-dedup): fetched, deduped to {len(all_papers)}", file=sys.stderr)
+
+        # 3. Rank (composite: semantic + recency + citations + source)
+        ranked = self.ranking_service.rank_papers(
+            all_papers,
+            query_keywords=expanded["semantic_keywords"],
+        )
+
+        # 4. Paginate
+        start = (page - 1) * per_page
+        page_papers = ranked[start: start + per_page]
+
+        # 5. Analytics over the full ranked pool (not just the page)
+        analytics = self.analytics_service.compute_summary(ranked)
+
+        return {
+            "query":            query,
+            "expanded_queries": expanded["expanded_queries"],
+            "semantic_keywords": expanded["semantic_keywords"],
+            "total_found":      len(ranked),
+            "papers":           page_papers,
+            "analytics":        analytics,
+        }

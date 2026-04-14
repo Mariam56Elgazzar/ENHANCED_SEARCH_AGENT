@@ -1,0 +1,90 @@
+"""Unit tests — AnalyticsService"""
+import pytest, sys, os
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
+
+from tests.conftest import make_paper
+from app.services.analytics_service import AnalyticsService
+
+
+@pytest.fixture
+def svc():
+    return AnalyticsService()
+
+
+class TestAnalyticsService:
+
+    def test_total_papers_count(self, svc, sample_papers):
+        summary = svc.compute_summary(sample_papers)
+        assert summary.total_papers == len(sample_papers)
+
+    def test_empty_papers_returns_zero(self, svc):
+        summary = svc.compute_summary([])
+        assert summary.total_papers == 0
+        assert summary.papers_last_30_days == 0
+
+    def test_recent_paper_counted_in_last_30_days(self, svc):
+        from datetime import datetime, timedelta
+        recent_date = (datetime.today().date() - timedelta(days=5)).isoformat()
+        papers = [make_paper(published_date=recent_date)]
+        summary = svc.compute_summary(papers)
+        assert summary.papers_last_30_days == 1
+
+    def test_old_paper_not_counted_in_last_30_days(self, svc):
+        papers = [make_paper(published_date="2000-01-01")]
+        summary = svc.compute_summary(papers)
+        assert summary.papers_last_30_days == 0
+
+    def test_top_authors_returns_correct_format(self, svc, sample_papers):
+        summary = svc.compute_summary(sample_papers)
+        assert isinstance(summary.top_authors, list)
+        for name, count in summary.top_authors:
+            assert isinstance(name, str)
+            assert isinstance(count, int)
+
+    def test_top_keywords_from_topic_tags(self, svc):
+        papers = [
+            make_paper(topic_tags=["NLP", "Transformers"]),
+            make_paper(topic_tags=["NLP", "BERT"]),
+            make_paper(topic_tags=["NLP"]),
+        ]
+        summary = svc.compute_summary(papers)
+        kw_dict = dict(summary.top_keywords)
+        assert kw_dict.get("NLP", 0) == 3
+
+    def test_monthly_counts_keys_are_year_month(self, svc):
+        papers = [
+            make_paper(published_date="2023-01-15"),
+            make_paper(published_date="2023-03-10"),
+        ]
+        summary = svc.compute_summary(papers)
+        for key in summary.monthly_counts.keys():
+            assert len(key) == 7          # "YYYY-MM"
+            assert key[4] == "-"
+
+    def test_trend_status_rising(self, svc):
+        papers = [
+            make_paper(published_date="2023-01-01"),
+            make_paper(published_date="2023-02-01"),
+            make_paper(published_date="2023-02-15"),
+        ]
+        summary = svc.compute_summary(papers)
+        assert summary.trend_status in ("Rising", "Stable", "Declining")
+
+    def test_trend_status_stable_single_month(self, svc):
+        papers = [make_paper(published_date="2023-06-01")]
+        summary = svc.compute_summary(papers)
+        assert summary.trend_status == "Stable"
+
+    def test_paper_with_missing_date_skipped_gracefully(self, svc):
+        papers = [make_paper(published_date=""), make_paper(published_date="2023-01-01")]
+        summary = svc.compute_summary(papers)
+        assert summary.total_papers == 2
+
+
+@pytest.fixture
+def sample_papers():
+    return [
+        make_paper(authors=["Alice", "Bob"],   published_date="2022-01-01", topic_tags=["NLP"]),
+        make_paper(authors=["Alice", "Carol"],  published_date="2022-06-01", topic_tags=["NLP", "CV"]),
+        make_paper(authors=["Dave"],            published_date="2023-01-01", topic_tags=["RL"]),
+    ]

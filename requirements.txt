@@ -1,0 +1,25 @@
+# Core
+python-dotenv
+requests
+pandas
+numpy
+
+# UI
+streamlit
+
+# Academic APIs
+arxiv
+
+# AI / Agents
+langchain
+langchain-community
+langchain-core
+langchain-groq
+
+# Search tools
+duckduckgo-search
+wikipedia
+
+# Backend (optional but good)
+fastapi
+uvicorn
