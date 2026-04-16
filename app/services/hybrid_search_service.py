@@ -94,10 +94,13 @@ class HybridSearchService:
         unique = self._deduplicate(pool)
 
         # ---- Score relevance against semantic keywords -------------------
+        filtered_unique = []
         for paper in unique:
-            paper.semantic_score = self._relevance_score(paper, keywords)
+            paper.semantic_score = self._relevance_score(paper, keywords, queries)
+            if paper.semantic_score > 0.0:
+                filtered_unique.append(paper)
 
-        return unique
+        return filtered_unique
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -129,13 +132,16 @@ class HybridSearchService:
         return list(seen.values())
 
     @staticmethod
-    def _relevance_score(paper: Paper, keywords: List[str]) -> float:
+    def _relevance_score(paper: Paper, keywords: List[str], expanded_queries: List[str]) -> float:
         """
-        Token-overlap score: how many semantic keywords appear in the
-        title + abstract + topic tags of the paper (normalised 0-1).
+        Token-overlap score with exact match boosting. 
+        Calculates overlap based on individual words from the semantic keywords 
+        and gives a heavy relevance boost if ANY of the expanded query variants 
+        (like spelled-out acronyms) are found.
         """
-        if not keywords:
+        if not keywords and not expanded_queries:
             return 0.0
+            
         text = (
             paper.title.lower()
             + " "
@@ -143,5 +149,29 @@ class HybridSearchService:
             + " "
             + " ".join(paper.topic_tags).lower()
         )
-        hits = sum(1 for kw in keywords if kw in text)
-        return round(hits / len(keywords), 4)
+        
+        # 1. Exact phrase boost in title
+        score = 0.0
+        for q in expanded_queries:
+            if q and q.lower() in paper.title.lower():
+                score += 0.5
+                break
+        
+        if score == 0.0:
+            for q in expanded_queries:
+                if q and q.lower() in text:
+                    score += 0.2
+                    break
+
+        # 2. Token overlap logic
+        # Split keywords into individual words to avoid missing partial phrase overlaps
+        all_words = set()
+        for kw in keywords:
+            all_words.update(kw.lower().split())
+            
+        if all_words:
+            hits = sum(1 for w in all_words if w in text)
+            token_score = hits / len(all_words)
+            score += (token_score * 0.5) # Provide up to 0.5 points for token overlap
+
+        return round(min(score, 1.0), 4)

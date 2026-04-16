@@ -24,11 +24,14 @@ class ArxivService:
         )
 
         results = []
-        generator = self.client.results(search)
-
-        for result in itertools.islice(generator, offset, offset + per_page):
-            results.append(self._normalize_result(result))
-
+        try:
+            generator = self.client.results(search)
+            for result in itertools.islice(generator, offset, offset + per_page):
+                results.append(self._normalize_result(result))
+        except Exception as e:
+            import sys
+            print(f"[ArxivService] API request failed: {e}", file=sys.stderr)
+            
         return results
 
     def _normalize_result(self, result) -> Paper:

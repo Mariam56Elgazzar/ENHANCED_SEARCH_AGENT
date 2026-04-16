@@ -37,10 +37,10 @@ class Settings:
     # =========================
     # Ranking Weights
     # =========================
-    WEIGHT_RELEVANCE: float = 0.4
-    WEIGHT_RECENCY: float = 0.25
-    WEIGHT_CITATIONS: float = 0.25
-    WEIGHT_SOURCE_CONFIDENCE: float = 0.10
+    WEIGHT_RELEVANCE: float = 0.65
+    WEIGHT_RECENCY: float = 0.15
+    WEIGHT_CITATIONS: float = 0.15
+    WEIGHT_SOURCE_CONFIDENCE: float = 0.05
 
     # =========================
     # Source Confidence Scores

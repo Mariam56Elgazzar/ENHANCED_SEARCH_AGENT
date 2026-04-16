@@ -59,17 +59,17 @@ class QueryExpander:
 
     def _llm_expand(self, query: str) -> dict:
         prompt = f"""You are an expert academic search assistant.
-Given a user query about a research topic, your task is to generate search variants that will maximise recall across academic databases (arXiv, Semantic Scholar, OpenAlex).
+Given a user query about a research topic, your task is to generate precise search variants that will maximize HIGH-QUALITY recall across academic databases. DO NOT drift from the core topic.
 
 User query: "{query}"
 
 Return a JSON object with exactly these keys:
-- "expanded_queries": a list of 4-6 search strings. Include:
+- "expanded_queries": a list of 2-4 highly precise search strings. Include:
     * The original query
-    * The canonical / full technical name (e.g. "attention mechanism transformer" for "transformers")
-    * Well-known landmark paper titles that are the most cited work on this topic
-    * Alternative terminology or synonyms
-- "semantic_keywords": a list of 5-10 important keywords/concepts related to the topic for relevance scoring
+    * The canonical technical name 
+    * If the query is an acronym (e.g., "RAG", "GAN", "CNN"), MUST include the fully spelled-out concept (e.g., "Retrieval-Augmented Generation")
+    * One alternative terminology or synonym
+- "semantic_keywords": a list of 5 important keywords/concepts related to the topic for relevance scoring
 
 Return ONLY valid JSON, no markdown, no explanation.
 
@@ -78,15 +78,10 @@ Example for query "transformers":
   "expanded_queries": [
     "transformers",
     "attention is all you need",
-    "self-attention mechanism",
-    "transformer architecture neural network",
-    "multi-head attention",
-    "BERT GPT transformer language model"
+    "attention mechanism NLP"
   ],
   "semantic_keywords": [
-    "transformer", "attention mechanism", "self-attention", "encoder decoder",
-    "multi-head attention", "positional encoding", "BERT", "GPT", "sequence to sequence",
-    "natural language processing"
+    "transformer", "attention mechanism", "self-attention", "BERT", "GPT"
   ]
 }}
 """
@@ -108,7 +103,7 @@ Example for query "transformers":
 
         return {
             "original": query,
-            "expanded_queries": expanded[:6],     # cap at 6
+            "expanded_queries": expanded[:4],     # cap at 4 variants
             "semantic_keywords": keywords[:10],
         }
 

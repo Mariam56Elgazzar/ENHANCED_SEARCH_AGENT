@@ -71,11 +71,17 @@ class SearchAgent:
         # 5. Analytics over the full ranked pool (not just the page)
         analytics = self.analytics_service.compute_summary(ranked)
 
+        # 6. Source counts over the full ranked pool
+        source_counts = {}
+        for p in ranked:
+            source_counts[p.source] = source_counts.get(p.source, 0) + 1
+
         return {
             "query":            query,
             "expanded_queries": expanded["expanded_queries"],
             "semantic_keywords": expanded["semantic_keywords"],
             "total_found":      len(ranked),
+            "source_counts":    source_counts,
             "papers":           page_papers,
             "analytics":        analytics,
         }

@@ -190,9 +190,7 @@ if results:
     # ── Summary metrics ────────────────────────────────────────────────────────
     total  = results.get("total_found", len(results["papers"]))
     papers = results["papers"]
-    srcs   = {}
-    for p in results.get("papers", []):
-        srcs[p.source] = srcs.get(p.source, 0) + 1
+    srcs   = results.get("source_counts", {})
 
     st.markdown(
         f"""
