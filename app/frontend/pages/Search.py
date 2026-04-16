@@ -5,13 +5,14 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..',
 import streamlit as st
 from app.services.search_agent import SearchAgent
 
-# ── Page config ────────────────────────────────────────────────────────────────
-st.set_page_config(page_title="Hybrid Search | DATA2DASH", page_icon="🔍", layout="wide")
+# ── Page config ─────────────────────────────────────────────────────────────────
+st.set_page_config(page_title="Search | DATA2DASH", page_icon="🔍", layout="wide")
 
-# ── Custom CSS ─────────────────────────────────────────────────────────────────
+# ── Custom CSS ──────────────────────────────────────────────────────────────────
 st.markdown("""
 <style>
-/* ---------- global ---------- */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
 html, body, [data-testid="stAppViewContainer"] {
     background: #0d1117;
     color: #e6edf3;
@@ -19,235 +20,277 @@ html, body, [data-testid="stAppViewContainer"] {
 }
 [data-testid="stSidebar"] { background: #161b22; }
 
-/* ---------- search bar area ---------- */
-.search-header {
+/* ── Hero header ────────────────────────────────────────────────────────── */
+.search-hero {
     text-align: center;
-    padding: 2rem 0 1rem;
+    padding: 2.2rem 0 1.2rem;
 }
-.search-header h1 {
-    font-size: 2.6rem;
+.search-hero h1 {
+    font-size: 2.8rem;
     font-weight: 800;
-    background: linear-gradient(135deg, #58a6ff, #bc8cff);
+    background: linear-gradient(135deg, #58a6ff 0%, #bc8cff 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
-    margin-bottom: 0.25rem;
+    margin-bottom: 0.3rem;
+    line-height: 1.2;
 }
-.search-header p {
-    color: #8b949e;
-    font-size: 1rem;
-}
+.search-hero p { color: #8b949e; font-size: 1rem; }
 
-/* ---------- badge chips ---------- */
+/* ── Chips / badges ─────────────────────────────────────────────────────── */
 .chip {
     display: inline-block;
-    background: #21262d;
-    border: 1px solid #30363d;
     border-radius: 20px;
-    padding: 2px 10px;
-    font-size: 0.75rem;
-    color: #8b949e;
+    padding: 3px 11px;
+    font-size: 0.76rem;
     margin: 2px 3px;
+    font-weight: 500;
 }
-.chip-blue  { border-color: #1f6feb; color: #58a6ff; background: #0d1d33; }
-.chip-purple{ border-color: #6e40c9; color: #bc8cff; background: #1a0e33; }
-.chip-green { border-color: #238636; color: #3fb950; background: #0d2d1a; }
+.chip-blue   { background: #0d1d33; border: 1px solid #1f6feb; color: #58a6ff; }
+.chip-purple { background: #1a0e33; border: 1px solid #6e40c9; color: #bc8cff; }
+.chip-green  { background: #0d2d1a; border: 1px solid #238636; color: #3fb950; }
+.chip-orange { background: #2d1800; border: 1px solid #9e6a03; color: #f0883e; }
 
-/* ---------- metric mini-cards ---------- */
-.metric-row { display: flex; gap: 12px; flex-wrap: wrap; margin: 1rem 0; }
-.metric-card {
-    flex: 1; min-width: 120px;
+/* ── Metric summary strip ───────────────────────────────────────────────── */
+.metric-strip { display: flex; gap: 10px; flex-wrap: wrap; margin: 0.8rem 0 1rem; }
+.metric-pill {
     background: #161b22;
     border: 1px solid #30363d;
-    border-radius: 10px;
-    padding: 12px 16px;
-    text-align: center;
+    border-radius: 24px;
+    padding: 6px 14px;
+    font-size: 0.8rem;
+    color: #c9d1d9;
+    display: flex;
+    align-items: center;
+    gap: 6px;
 }
-.metric-card .val {
-    font-size: 1.5rem; font-weight: 700; color: #58a6ff;
-}
-.metric-card .lbl {
-    font-size: 0.72rem; color: #8b949e; margin-top: 2px;
-}
+.metric-pill .mpv { font-weight: 700; color: #58a6ff; }
 
-/* ---------- paper cards ---------- */
+/* ── Paper cards ────────────────────────────────────────────────────────── */
 .paper-card {
     background: #161b22;
     border: 1px solid #30363d;
-    border-radius: 12px;
+    border-radius: 14px;
     padding: 20px 24px;
     margin-bottom: 14px;
-    transition: border-color .2s, box-shadow .2s;
+    transition: border-color .2s, box-shadow .2s, transform .15s;
 }
 .paper-card:hover {
-    border-color: #58a6ff;
-    box-shadow: 0 0 0 1px #1f6feb44;
+    border-color: #58a6ff44;
+    box-shadow: 0 4px 24px #1f6feb22;
+    transform: translateY(-1px);
 }
 .paper-title {
     font-size: 1.05rem;
     font-weight: 700;
-    color: #58a6ff;
+    line-height: 1.45;
     margin-bottom: 6px;
-    line-height: 1.4;
 }
+.paper-title a { color: #58a6ff; text-decoration: none; }
+.paper-title a:hover { text-decoration: underline; }
 .paper-meta {
     font-size: 0.78rem;
     color: #8b949e;
-    margin: 2px 0;
+    margin: 3px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
 }
+.sep { color: #30363d; }
 .paper-abstract {
     font-size: 0.85rem;
     color: #c9d1d9;
     margin-top: 10px;
-    line-height: 1.6;
+    line-height: 1.65;
     border-left: 3px solid #21262d;
     padding-left: 12px;
 }
-.relevance-bar-wrap { margin-top: 10px; }
-.relevance-label { font-size: 0.72rem; color: #8b949e; margin-bottom: 2px; }
-.relevance-bar-bg {
-    background: #21262d; border-radius: 4px; height: 6px; width: 100%;
-}
-.relevance-bar-fill {
-    height: 6px; border-radius: 4px;
-    background: linear-gradient(90deg, #1f6feb, #bc8cff);
-}
-.source-badge {
+
+/* ── Relevance bar ──────────────────────────────────────────────────────── */
+.rel-wrap { margin-top: 12px; }
+.rel-label { font-size: 0.72rem; color: #8b949e; margin-bottom: 3px; display: flex; justify-content: space-between; }
+.rel-bg { background: #21262d; border-radius: 4px; height: 6px; overflow: hidden; }
+.rel-fill { height: 6px; border-radius: 4px; }
+
+/* ── Source badges ──────────────────────────────────────────────────────── */
+.src-badge {
     display: inline-block;
-    padding: 1px 8px;
+    padding: 2px 9px;
     border-radius: 12px;
-    font-size: 0.72rem;
+    font-size: 0.71rem;
     font-weight: 600;
 }
-.src-arxiv          { background:#0d2d1a; color:#3fb950; border:1px solid #238636; }
-.src-semantic_scholar{ background:#0d1d33; color:#58a6ff; border:1px solid #1f6feb; }
-.src-openalex       { background:#1a1233; color:#bc8cff; border:1px solid #6e40c9; }
+.src-arxiv    { background:#0d2d1a; color:#3fb950; border:1px solid #238636; }
+.src-openalex { background:#1a1233; color:#bc8cff; border:1px solid #6e40c9; }
+.src-semantic_scholar { background:#0d1d33; color:#58a6ff; border:1px solid #1f6feb; }
+
+/* ── Empty state ────────────────────────────────────────────────────────── */
+.empty-state {
+    text-align:center; padding:5rem 0; color:#8b949e;
+}
+.empty-state .big-icon { font-size:3.5rem; margin-bottom:1rem; }
+.empty-state h3 { color:#c9d1d9; font-size:1.3rem; margin-bottom:0.5rem; }
 </style>
 """, unsafe_allow_html=True)
 
-# ── Header ─────────────────────────────────────────────────────────────────────
+# ── Hero ─────────────────────────────────────────────────────────────────────────
 st.markdown("""
-<div class="search-header">
+<div class="search-hero">
   <h1>🔍 Hybrid Paper Search</h1>
-  <p>Searches ArXiv · Semantic Scholar · OpenAlex with AI-powered query expansion</p>
+  <p>AI-powered query expansion · ArXiv &amp; OpenAlex · Multi-tier semantic ranking</p>
 </div>
 """, unsafe_allow_html=True)
 
-# ── Search controls ────────────────────────────────────────────────────────────
+# ── Controls ──────────────────────────────────────────────────────────────────────
 col_q, col_pp, col_pg = st.columns([5, 1, 1])
 with col_q:
     query = st.text_input(
         "Research topic",
-        placeholder="e.g.  transformers  ·  attention mechanism  ·  RAG  ·  diffusion models",
+        placeholder='e.g.  "RAG"  ·  "Transformers"  ·  "diffusion models"  ·  "GNN"',
         label_visibility="collapsed",
     )
 with col_pp:
-    per_page = st.selectbox("Results / page", [5, 10, 20], index=1, label_visibility="collapsed")
+    per_page = st.selectbox("Results / page", [5, 10, 20], index=1,
+                            label_visibility="collapsed")
 with col_pg:
-    page = st.number_input("Page", min_value=1, value=1, step=1, label_visibility="collapsed")
+    page = st.number_input("Page", min_value=1, value=1, step=1,
+                           label_visibility="collapsed")
 
-search_clicked = st.button("🚀  Hybrid Search", use_container_width=True, type="primary")
+search_clicked = st.button("🚀  Search Papers", use_container_width=True, type="primary")
 
-# ── Session state ──────────────────────────────────────────────────────────────
+# ── Session state ─────────────────────────────────────────────────────────────────
 if "search_results" not in st.session_state:
     st.session_state.search_results = None
 
-# ── Run search ─────────────────────────────────────────────────────────────────
+# ── Run search ────────────────────────────────────────────────────────────────────
 if search_clicked:
     if not query.strip():
         st.warning("Please enter a search query.")
     else:
-        with st.spinner("🤖 Expanding query with AI  →  searching 3 academic sources  →  ranking results..."):
+        with st.spinner("🤖 Expanding query · searching ArXiv & OpenAlex · ranking results…"):
             try:
-                agent = SearchAgent()
+                agent   = SearchAgent()
                 results = agent.search(query=query.strip(), page=page, per_page=per_page)
                 st.session_state.search_results = results
             except Exception as e:
                 st.error(f"Search failed: {e}")
+                st.stop()
 
-# ── Display results ─────────────────────────────────────────────────────────────
+# ── Display ───────────────────────────────────────────────────────────────────────
 results = st.session_state.search_results
 
 if results:
-
-    # ── Query expansion pills ──────────────────────────────────────────────────
-    st.markdown("#### 🧠 AI Query Expansion")
-    exp_html = " ".join(
+    # ── AI Query Expansion row ─────────────────────────────────────────────────
+    exp_chips = " ".join(
         f'<span class="chip chip-blue">🔎 {q}</span>'
         for q in results.get("expanded_queries", [])
     )
-    kw_html = " ".join(
+    kw_chips = " ".join(
         f'<span class="chip chip-purple">{kw}</span>'
         for kw in results.get("semantic_keywords", [])
     )
-    st.markdown(
-        f'<div style="margin-bottom:6px"><b style="color:#8b949e;font-size:.8rem">SEARCH VARIANTS</b><br>{exp_html}</div>'
-        f'<div><b style="color:#8b949e;font-size:.8rem">SEMANTIC KEYWORDS</b><br>{kw_html}</div>',
-        unsafe_allow_html=True,
-    )
+    st.markdown(f"""
+    <div style="background:#161b22;border:1px solid #30363d;border-radius:12px;
+                padding:14px 18px;margin-bottom:1rem">
+      <div style="font-size:.72rem;font-weight:700;color:#58a6ff;
+                  letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">
+        🧠 AI Query Expansion
+      </div>
+      <div style="margin-bottom:6px">
+        <span style="font-size:.72rem;color:#8b949e;font-weight:600">SEARCH VARIANTS &nbsp;</span>
+        {exp_chips}
+      </div>
+      <div>
+        <span style="font-size:.72rem;color:#8b949e;font-weight:600">SEMANTIC KEYWORDS &nbsp;</span>
+        {kw_chips}
+      </div>
+    </div>
+    """, unsafe_allow_html=True)
 
-    st.divider()
-
-    # ── Summary metrics ────────────────────────────────────────────────────────
-    total  = results.get("total_found", len(results["papers"]))
+    # ── Metric strip ───────────────────────────────────────────────────────────
+    total  = results.get("total_found", 0)
     papers = results["papers"]
     srcs   = results.get("source_counts", {})
+    n_vars = len(results.get("expanded_queries", []))
+
+    st.markdown(f"""
+    <div class="metric-strip">
+      <div class="metric-pill">📄 <span class="mpv">{total}</span> unique papers</div>
+      <div class="metric-pill">arXiv <span class="mpv">{srcs.get('arxiv', 0)}</span></div>
+      <div class="metric-pill">OpenAlex <span class="mpv">{srcs.get('openalex', 0)}</span></div>
+      <div class="metric-pill">🧠 <span class="mpv">{n_vars}</span> query variants</div>
+      <div class="metric-pill">📄 page <span class="mpv">{page}</span></div>
+    </div>
+    """, unsafe_allow_html=True)
 
     st.markdown(
-        f"""
-        <div class="metric-row">
-          <div class="metric-card"><div class="val">{total}</div><div class="lbl">Total Unique Papers</div></div>
-          <div class="metric-card"><div class="val">{srcs.get('arxiv',0)}</div><div class="lbl">From ArXiv</div></div>
-          <div class="metric-card"><div class="val">{srcs.get('semantic_scholar',0)}</div><div class="lbl">Semantic Scholar</div></div>
-          <div class="metric-card"><div class="val">{srcs.get('openalex',0)}</div><div class="lbl">OpenAlex</div></div>
-          <div class="metric-card"><div class="val">{len(results.get("expanded_queries",[]))}</div><div class="lbl">Query Variants</div></div>
-        </div>
-        """,
+        f'<p style="color:#8b949e;font-size:.82rem;margin-bottom:.8rem">'
+        f'Showing <b style="color:#c9d1d9">{len(papers)}</b> of '
+        f'<b style="color:#c9d1d9">{total}</b> results</p>',
         unsafe_allow_html=True,
     )
-
-    st.markdown(f"### Showing {len(papers)} of {total} results  —  page {page}")
 
     # ── Paper cards ────────────────────────────────────────────────────────────
     for paper in papers:
-        sem  = getattr(paper, "semantic_score", 0.0)
-        pct  = int(sem * 100)
-        src_cls = f"src-{paper.source}"
+        sem      = getattr(paper, "semantic_score", 0.0)
+        pct      = int(sem * 100)
+        src_cls  = f"src-{paper.source}"
         src_label = {
-            "arxiv": "arXiv",
+            "arxiv":            "arXiv",
             "semantic_scholar": "Semantic Scholar",
-            "openalex": "OpenAlex",
+            "openalex":         "OpenAlex",
         }.get(paper.source, paper.source)
 
-        authors_str = ", ".join(paper.authors[:4])
-        if len(paper.authors) > 4:
-            authors_str += f" +{len(paper.authors)-4} more"
+        # Authors
+        authors_str = ", ".join(paper.authors[:3])
+        if len(paper.authors) > 3:
+            authors_str += f" +{len(paper.authors)-3} more"
 
-        abstract_snippet = (paper.abstract[:420] + "…") if len(paper.abstract) > 420 else paper.abstract
+        # Abstract snippet
+        snippet = (paper.abstract[:450] + "…") if len(paper.abstract) > 450 else paper.abstract
 
+        # Topic tags
         tags_html = " ".join(
             f'<span class="chip chip-green">{t}</span>'
             for t in (paper.topic_tags or [])[:5]
         )
 
-        bar_fill_width = pct
+        # Relevance bar color
+        if pct >= 70:
+            bar_color = "linear-gradient(90deg,#238636,#3fb950)"
+        elif pct >= 40:
+            bar_color = "linear-gradient(90deg,#1f6feb,#58a6ff)"
+        else:
+            bar_color = "linear-gradient(90deg,#6e40c9,#bc8cff)"
+
+        # Citation display
+        cite_str  = f"{paper.citations:,}" if paper.citations else "—"
+        year_str  = paper.published_date[:4] if paper.published_date else "N/A"
+        date_full = paper.published_date or "N/A"
 
         st.markdown(f"""
         <div class="paper-card">
           <div class="paper-title">
-            <a href="{paper.url}" target="_blank" style="color:#58a6ff;text-decoration:none;">{paper.title}</a>
+            <a href="{paper.url}" target="_blank">{paper.title}</a>
           </div>
-          <div class="paper-meta">👤 {authors_str or 'Unknown'}</div>
           <div class="paper-meta">
-            📅 {paper.published_date or 'N/A'} &nbsp;|&nbsp;
-            📚 {paper.citations:,} citations &nbsp;|&nbsp;
-            <span class="source-badge {src_cls}">{src_label}</span>
+            <span>👤 {authors_str or 'Unknown'}</span>
+            <span class="sep">|</span>
+            <span>📅 {date_full}</span>
+            <span class="sep">|</span>
+            <span>📚 {cite_str} citations</span>
+            <span class="sep">|</span>
+            <span class="src-badge {src_cls}">{src_label}</span>
           </div>
-          {'<div style="margin-top:6px">' + tags_html + '</div>' if tags_html else ''}
-          <div class="paper-abstract">{abstract_snippet or '<i>No abstract available.</i>'}</div>
-          <div class="relevance-bar-wrap">
-            <div class="relevance-label">Semantic Relevance — {pct}%</div>
-            <div class="relevance-bar-bg">
-              <div class="relevance-bar-fill" style="width:{bar_fill_width}%"></div>
+          {('<div style="margin-top:7px">' + tags_html + '</div>') if tags_html else ''}
+          <div class="paper-abstract">{snippet or '<i>No abstract available.</i>'}</div>
+          <div class="rel-wrap">
+            <div class="rel-label">
+              <span>Semantic Relevance</span>
+              <span style="color:#c9d1d9;font-weight:600">{pct}%</span>
+            </div>
+            <div class="rel-bg">
+              <div class="rel-fill" style="width:{pct}%;background:{bar_color}"></div>
             </div>
           </div>
         </div>
@@ -256,14 +299,36 @@ if results:
     # ── Pagination hint ────────────────────────────────────────────────────────
     if total > per_page:
         max_page = (total + per_page - 1) // per_page
-        st.info(f"Page {page} of {max_page}. Change the page number above to load more.", icon="📄")
+        st.info(
+            f"📄 Page {page} of {max_page}. "
+            f"Adjust the **Page** number above to load more results.",
+            icon="📄",
+        )
+
+    st.markdown(
+        '<p style="font-size:.75rem;color:#444d56;text-align:center;margin-top:1rem">'
+        'Sources: ArXiv · OpenAlex &nbsp;·&nbsp; Powered by Groq LLM</p>',
+        unsafe_allow_html=True,
+    )
 
 elif not search_clicked:
+    # ── Landing / empty state ──────────────────────────────────────────────────
     st.markdown("""
-    <div style="text-align:center; padding:4rem 0; color:#8b949e;">
-      <div style="font-size:3rem">🔬</div>
-      <h3 style="color:#c9d1d9;">Discover Academic Papers with Hybrid AI Search</h3>
-      <p>Type any concept — the AI expands your query across <b>ArXiv</b>, <b>Semantic Scholar</b>, and <b>OpenAlex</b>.<br>
-      Even if you search <i>"transformers"</i> you'll find <i>"Attention Is All You Need"</i>.</p>
+    <div class="empty-state">
+      <div class="big-icon">🔬</div>
+      <h3>Discover Academic Papers with Hybrid AI Search</h3>
+      <p>
+        Type any concept or acronym — the AI maps it to the right papers even when the
+        exact term is not in the title.<br>
+        <br>
+        <span class="chip chip-blue">RAG</span>
+        <span class="chip chip-blue">Transformers</span>
+        <span class="chip chip-blue">GAN</span>
+        <span class="chip chip-blue">BERT</span>
+        <span class="chip chip-blue">diffusion models</span>
+        <span class="chip chip-blue">GNN</span>
+        <span class="chip chip-blue">RLHF</span>
+        <span class="chip chip-blue">federated learning</span>
+      </p>
     </div>
     """, unsafe_allow_html=True)

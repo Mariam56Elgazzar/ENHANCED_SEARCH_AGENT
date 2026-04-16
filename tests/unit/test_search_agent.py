@@ -12,10 +12,9 @@ def _make_mock_agent(papers=None):
 
     agent = SearchAgent.__new__(SearchAgent)
 
-    # Mocked services
-    agent.arxiv_service    = MagicMock()
-    agent.semantic_service = MagicMock()
-    agent.openalex_service = MagicMock()
+    # Mocked services — Semantic Scholar removed from pipeline
+    agent.arxiv_service     = MagicMock()
+    agent.openalex_service  = MagicMock()
     agent.analytics_service = MagicMock()
     agent.ranking_service  = MagicMock()
     agent.query_expander   = MagicMock()
@@ -116,4 +115,8 @@ class TestSearchAgentMocked:
     def test_analytics_computed_over_full_pool(self):
         agent = _make_mock_agent()
         agent.search("transformers")
+        # compute_summary is called once with the ranked papers + query keyword arg
         agent.analytics_service.compute_summary.assert_called_once()
+        call_kwargs = agent.analytics_service.compute_summary.call_args
+        # query= should have been passed
+        assert call_kwargs.kwargs.get("query") == "transformers"

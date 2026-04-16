@@ -68,12 +68,14 @@ class TestAnalyticsService:
             make_paper(published_date="2023-02-15"),
         ]
         summary = svc.compute_summary(papers)
-        assert summary.trend_status in ("Rising", "Stable", "Declining")
+        # trend_status includes an emoji prefix, e.g. "📈 Rising"
+        valid = ("Rising", "Stable", "Declining")
+        assert any(v in summary.trend_status for v in valid)
 
     def test_trend_status_stable_single_month(self, svc):
         papers = [make_paper(published_date="2023-06-01")]
         summary = svc.compute_summary(papers)
-        assert summary.trend_status == "Stable"
+        assert "Stable" in summary.trend_status
 
     def test_paper_with_missing_date_skipped_gracefully(self, svc):
         papers = [make_paper(published_date=""), make_paper(published_date="2023-01-01")]

@@ -60,14 +60,15 @@ class TestRankingService:
         new_score = ranker._recency_score("2024-01-01")
         assert new_score > old_score
 
-    def test_recency_score_very_old_paper_is_zero(self, ranker):
-        assert ranker._recency_score("1900-01-01") == 0.0
+    def test_recency_score_very_old_paper_is_near_zero(self, ranker):
+        """Exponential decay never reaches exactly 0 but should be negligibly small."""
+        score = ranker._recency_score("1900-01-01")
+        assert score < 0.001   # effectively zero in practice
 
     def test_recency_score_invalid_date_format_handled(self, ranker):
-        # We expect a crash for completely mangled dates in isoformat parsing, or we could handle it.
-        # But let's check it handles exception if we ever add it. Right now it raises ValueError.
-        with pytest.raises(ValueError):
-            ranker._recency_score("hello-world")
+        """Invalid date strings should be handled gracefully and return 0.0."""
+        score = ranker._recency_score("hello-world")
+        assert score == 0.0
 
     def test_negative_citations_clamped(self, ranker):
         p = make_paper(citations=-50, published_date="2023-01-01", semantic_score=0.5)

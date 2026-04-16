@@ -1,14 +1,13 @@
 """
 Hybrid Search Agent
 Orchestrates:
-  1. QueryExpander  — LLM expands user query into variants + semantic keywords
-  2. HybridSearchService — fans out to ArXiv + Semantic Scholar + OpenAlex
-  3. RankingService — composite score (relevance + recency + citations + source)
-  4. AnalyticsService — computes summary stats for the Insights page
+  1. QueryExpander        — LLM expands user query into variants + semantic keywords
+  2. HybridSearchService  — fans out to ArXiv + OpenAlex (Semantic Scholar removed)
+  3. RankingService       — composite score (relevance + recency + citations + source)
+  4. AnalyticsService     — computes summary stats for the Insights page
 """
 import sys
 from app.services.arxiv_service import ArxivService
-from app.services.semantic_service import SemanticService
 from app.services.openalex_service import OpenAlexService
 from app.services.analytics_service import AnalyticsService
 from app.services.ranking_service import RankingService
@@ -18,15 +17,13 @@ from app.services.query_expander import QueryExpander
 
 class SearchAgent:
     def __init__(self):
-        self.arxiv_service    = ArxivService()
-        self.semantic_service = SemanticService()
-        self.openalex_service = OpenAlexService()
+        self.arxiv_service     = ArxivService()
+        self.openalex_service  = OpenAlexService()
         self.analytics_service = AnalyticsService()
-        self.ranking_service  = RankingService()
-        self.query_expander   = QueryExpander()
-        self.hybrid_service   = HybridSearchService(
+        self.ranking_service   = RankingService()
+        self.query_expander    = QueryExpander()
+        self.hybrid_service    = HybridSearchService(
             arxiv_service    = self.arxiv_service,
-            semantic_service = self.semantic_service,
             openalex_service = self.openalex_service,
         )
 
@@ -36,12 +33,12 @@ class SearchAgent:
 
     def search(self, query: str, page: int = 1, per_page: int = 10) -> dict:
         """
-        Hybrid search pipeline:
+        Full hybrid search pipeline:
           query → expand → multi-source fan-out → deduplicate
-                → semantic score → rank → paginate → analytics
+                → multi-tier relevance score → rank → paginate → analytics
         """
 
-        # 1. Query expansion via LLM
+        # 1. Query expansion via LLM (or built-in acronym map)
         print(f"[SearchAgent] Expanding query: {query!r}", file=sys.stderr)
         expanded = self.query_expander.expand(query)
         print(
@@ -50,38 +47,40 @@ class SearchAgent:
             file=sys.stderr,
         )
 
-        # 2. Hybrid multi-source search (fetch generously, paginate after ranking)
-        fetch_per_source = max(per_page, 15)
+        # 2. Fetch generously so the ranking step has a rich candidate pool
+        # Each source × each query variant → fetch per_source papers
+        # We request 3× per_page per source so ranking has real choices
+        fetch_per_source = max(per_page * 3, 25)
         all_papers = self.hybrid_service.search(
             expanded=expanded,
             per_source=fetch_per_source,
         )
-        print(f"[SearchAgent] Raw pool size (pre-dedup): fetched, deduped to {len(all_papers)}", file=sys.stderr)
+        print(f"[SearchAgent] Candidate pool after dedup: {len(all_papers)}", file=sys.stderr)
 
-        # 3. Rank (composite: semantic + recency + citations + source)
+        # 3. Rank (composite: semantic relevance + recency + citations + source trust)
         ranked = self.ranking_service.rank_papers(
             all_papers,
             query_keywords=expanded["semantic_keywords"],
         )
 
         # 4. Paginate
-        start = (page - 1) * per_page
+        start       = (page - 1) * per_page
         page_papers = ranked[start: start + per_page]
 
-        # 5. Analytics over the full ranked pool (not just the page)
-        analytics = self.analytics_service.compute_summary(ranked)
+        # 5. Analytics over the full ranked pool (pass query for LLM insight)
+        analytics = self.analytics_service.compute_summary(ranked, query=query)
 
-        # 6. Source counts over the full ranked pool
-        source_counts = {}
+        # 6. Source counts
+        source_counts: dict = {}
         for p in ranked:
             source_counts[p.source] = source_counts.get(p.source, 0) + 1
 
         return {
-            "query":            query,
-            "expanded_queries": expanded["expanded_queries"],
+            "query":             query,
+            "expanded_queries":  expanded["expanded_queries"],
             "semantic_keywords": expanded["semantic_keywords"],
-            "total_found":      len(ranked),
-            "source_counts":    source_counts,
-            "papers":           page_papers,
-            "analytics":        analytics,
+            "total_found":       len(ranked),
+            "source_counts":     source_counts,
+            "papers":            page_papers,
+            "analytics":         analytics,
         }
