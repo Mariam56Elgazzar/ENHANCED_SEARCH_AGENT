@@ -6,6 +6,7 @@ numpy
 
 # UI
 streamlit
+plotly
 
 # Academic APIs
 arxiv

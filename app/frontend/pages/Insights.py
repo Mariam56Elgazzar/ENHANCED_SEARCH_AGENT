@@ -4,6 +4,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..',
 
 import streamlit as st
 import pandas as pd
+import plotly.express as px
 
 st.set_page_config(page_title="Insights | DATA2DASH", page_icon="📊", layout="wide")
 
@@ -208,8 +209,11 @@ with col_left:
         df_trend = pd.DataFrame(
             list(analytics.monthly_counts.items()),
             columns=["Month", "Papers"]
-        ).set_index("Month")
-        st.line_chart(df_trend, use_container_width=True, color="#58a6ff")
+        )
+        fig_trend = px.line(df_trend, x="Month", y="Papers", markers=True)
+        fig_trend.update_traces(line_color="#58a6ff", marker_color="#58a6ff")
+        fig_trend.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=0, r=0, t=10, b=0), xaxis_title=None)
+        st.plotly_chart(fig_trend, use_container_width=True)
     else:
         st.info("Not enough date data to show trend.")
 
@@ -220,8 +224,11 @@ with col_left:
         df_years = pd.DataFrame(
             list(analytics.year_distribution.items()),
             columns=["Year", "Papers"]
-        ).set_index("Year")
-        st.bar_chart(df_years, use_container_width=True, color="#bc8cff")
+        )
+        fig_years = px.bar(df_years, x="Year", y="Papers")
+        fig_years.update_traces(marker_color="#bc8cff")
+        fig_years.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=0, r=0, t=10, b=0), xaxis_title=None)
+        st.plotly_chart(fig_years, use_container_width=True)
     else:
         st.info("No year data available.")
 
@@ -235,11 +242,13 @@ with col_right:
                 list(analytics.field_distribution.items()),
                 columns=["Field", "Count"]
             )
-            .sort_values("Count", ascending=False)
-            .head(10)
-            .set_index("Field")
+            .sort_values("Count", ascending=True)
+            .tail(10)
         )
-        st.bar_chart(df_fields, use_container_width=True, color="#3fb950")
+        fig_fields = px.bar(df_fields, x="Count", y="Field", orientation='h')
+        fig_fields.update_traces(marker_color="#3fb950")
+        fig_fields.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=0, r=0, t=10, b=0), yaxis_title=None)
+        st.plotly_chart(fig_fields, use_container_width=True)
     else:
         st.info("No field/topic data available.")
 
@@ -249,9 +258,12 @@ with col_right:
     if analytics.top_authors:
         df_authors = (
             pd.DataFrame(analytics.top_authors, columns=["Author", "Papers"])
-            .set_index("Author")
+            .sort_values("Papers", ascending=True)
         )
-        st.bar_chart(df_authors, use_container_width=True, color="#f0883e")
+        fig_authors = px.bar(df_authors, x="Papers", y="Author", orientation='h')
+        fig_authors.update_traces(marker_color="#f0883e")
+        fig_authors.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=0, r=0, t=10, b=0), yaxis_title=None)
+        st.plotly_chart(fig_authors, use_container_width=True)
     else:
         st.info("No author data available.")
 
@@ -304,7 +316,7 @@ if analytics.top_keywords:
             "# Papers": st.column_config.ProgressColumn(
                 "# Papers",
                 min_value=0,
-                max_value=df_kw["# Papers"].max(),
+                max_value=int(df_kw["# Papers"].max()),
                 format="%d",
             )
         },
