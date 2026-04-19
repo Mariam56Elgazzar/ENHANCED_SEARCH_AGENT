@@ -2,6 +2,7 @@
 import pytest, sys, os
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
 
+from dataclasses import replace
 from unittest.mock import MagicMock, patch
 from tests.conftest import make_paper
 
@@ -15,6 +16,8 @@ def _make_mock_agent(papers=None):
     # Mocked services — Semantic Scholar removed from pipeline
     agent.arxiv_service     = MagicMock()
     agent.openalex_service  = MagicMock()
+    agent.arxiv_service.search_papers.return_value = []
+    agent.openalex_service.search_papers.return_value = []
     agent.analytics_service = MagicMock()
     agent.ranking_service  = MagicMock()
     agent.query_expander   = MagicMock()
@@ -31,6 +34,27 @@ def _make_mock_agent(papers=None):
         "original": "transformers",
         "expanded_queries": ["transformers", "attention is all you need"],
         "semantic_keywords": ["transformer", "attention", "BERT"],
+        "topic_profile": {
+            "topic": "transformers",
+            "aliases": ["transformers"],
+            "acronym": "",
+            "landmarks": [],
+            "subtopics": [],
+            "exclusions": [],
+            "parent_topic": "deep learning",
+            "child_topics": [],
+            "datasets": [],
+            "benchmarks": [],
+            "methods": [],
+            "model_families": [],
+        },
+        "retrieval_bundles": {
+            "broad": ["transformers"],
+            "landmark_titles": [],
+            "acronym": [],
+            "subtopics": [],
+        },
+        "query_complexity": "broad",
     }
 
     # hybrid_service returns fake papers
@@ -53,8 +77,17 @@ class TestSearchAgentMocked:
     def test_returns_dict_with_required_keys(self):
         agent = _make_mock_agent()
         result = agent.search("transformers", page=1, per_page=10)
-        for key in ("query", "papers", "analytics", "expanded_queries", "semantic_keywords", "total_found"):
+        for key in (
+            "query",
+            "papers",
+            "ranked_papers",
+            "analytics",
+            "expanded_queries",
+            "semantic_keywords",
+            "total_found",
+        ):
             assert key in result, f"Missing key: {key}"
+        assert len(result["ranked_papers"]) == result["total_found"]
 
     def test_query_preserved_in_result(self):
         agent = _make_mock_agent()
@@ -100,7 +133,7 @@ class TestSearchAgentMocked:
     def test_query_expander_called_once(self):
         agent = _make_mock_agent()
         agent.search("transformers")
-        agent.query_expander.expand.assert_called_once_with("transformers")
+        assert agent.query_expander.expand.call_count == 2  # pre-expand + PRF merge
 
     def test_hybrid_service_called_with_expanded(self):
         agent = _make_mock_agent()
@@ -120,3 +153,17 @@ class TestSearchAgentMocked:
         call_kwargs = agent.analytics_service.compute_summary.call_args
         # query= should have been passed
         assert call_kwargs.kwargs.get("query") == "transformers"
+
+    def test_max_results_zero_returns_full_ranked_pool(self):
+        from app.core.config import settings as real_settings
+
+        papers = [make_paper(f"Paper {i}") for i in range(24)]
+        agent = _make_mock_agent(papers=papers)
+        agent.ranking_service.rank_papers.return_value = papers
+        uncapped = replace(real_settings, MAX_RESULTS=0)
+        with patch("app.services.search_agent.settings", uncapped):
+            result = agent.search("transformers", page=1, per_page=10)
+        assert len(result["ranked_papers"]) == 24
+        assert result["total_found"] == 24
+        assert result["result_accounting"]["rank_cap_applied"] is False
+        assert result["result_accounting"]["max_results_setting"] == 0

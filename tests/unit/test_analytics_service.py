@@ -82,6 +82,53 @@ class TestAnalyticsService:
         summary = svc.compute_summary(papers)
         assert summary.total_papers == 2
 
+    def test_transformer_subtopic_distribution_is_inferred(self, svc):
+        papers = [
+            make_paper(
+                title="ViT for Image Classification",
+                abstract="A vision transformer architecture for image recognition.",
+                topic_tags=["Computer Vision"],
+            ),
+            make_paper(
+                title="Efficient Transformer with Sparse Attention",
+                abstract="We propose sparse attention and memory efficient training.",
+                topic_tags=["Transformers"],
+            ),
+        ]
+        summary = svc.compute_summary(papers, query="transformers")
+        assert "Vision Transformers" in summary.subtopic_distribution
+        assert "Efficient Transformers" in summary.subtopic_distribution
+
+    def test_venue_distribution_uses_extracted_venue(self, svc):
+        papers = [
+            make_paper(title="Paper A", source="openalex", venue="NeurIPS"),
+            make_paper(title="Paper B", source="openalex", venue="ICLR"),
+            make_paper(title="Paper C", source="arxiv", venue="arXiv cs.CL"),
+        ]
+        summary = svc.compute_summary(papers)
+        assert summary.venue_distribution.get("NeurIPS", 0) == 1
+        assert summary.venue_distribution.get("ICLR", 0) == 1
+        assert summary.venue_distribution.get("arXiv cs.CL", 0) == 1
+
+    def test_top_author_impact_contains_scores(self, svc):
+        papers = [
+            make_paper(authors=["Alice Smith"], citations=1000, semantic_score=0.8),
+            make_paper(authors=["Alice Smith", "Bob Lee"], citations=100, semantic_score=0.4),
+        ]
+        summary = svc.compute_summary(papers)
+        assert len(summary.top_author_impact) > 0
+        assert "impact_score" in summary.top_author_impact[0]
+        assert summary.top_author_impact[0]["author"] == "Alice Smith"
+
+    def test_inferred_topic_tags_power_subtopic_distribution(self, svc):
+        p1 = make_paper(title="RL Paper", published_date="2022-01-01")
+        p1.inferred_topic_tags = ["reinforcement learning"]
+        p2 = make_paper(title="GNN Paper", published_date="2023-01-01")
+        p2.inferred_topic_tags = ["graph neural networks"]
+        summary = svc.compute_summary([p1, p2], query="ai")
+        assert summary.subtopic_distribution.get("reinforcement learning", 0) == 1
+        assert summary.subtopic_distribution.get("graph neural networks", 0) == 1
+
 
 @pytest.fixture
 def sample_papers():

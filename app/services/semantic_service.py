@@ -9,6 +9,7 @@ import requests
 
 from app.core.config import settings
 from app.schemas.paper import Paper
+from app.services.identifier_utils import normalize_doi
 
 
 class SemanticService:
@@ -46,9 +47,9 @@ class SemanticService:
             if not results:
                 return paper
             match = results[0]
-            paper.citations = match.get("citationCount") or 0
-            paper.topic_tags = match.get("fieldsOfStudy") or []
-            paper.influential_score = float(match.get("influentialCitationCount") or 0)
+            object.__setattr__(paper, "citations", match.get("citationCount") or 0)
+            object.__setattr__(paper, "topic_tags", match.get("fieldsOfStudy") or [])
+            object.__setattr__(paper, "influential_score", float(match.get("influentialCitationCount") or 0))
         except Exception as e:
             print(f"[SemanticService] enrich_paper failed for '{paper.title}': {e}", file=sys.stderr)
         return paper
@@ -82,7 +83,8 @@ class SemanticService:
         abstract = item.get("abstract") or ""
         authors = [a.get("name", "") for a in (item.get("authors") or [])]
         year = item.get("year")
-        published_date = str(year) if year else ""
+        # Schema requires YYYY-MM-DD format — pad bare year
+        published_date = f"{year}-01-01" if year else ""
         citations = item.get("citationCount") or 0
         influential = float(item.get("influentialCitationCount") or 0)
         fields = item.get("fieldsOfStudy") or []
@@ -104,6 +106,9 @@ class SemanticService:
             published_date=published_date,
             source="semantic_scholar",
             url=url,
+            doi=normalize_doi(ext_ids.get("DOI") or ""),
+            arxiv_id=str(arxiv_id or "").strip().lower().replace("arxiv:", ""),
+            openalex_work_id="",
             citations=citations,
             influential_score=influential,
             keywords=[],

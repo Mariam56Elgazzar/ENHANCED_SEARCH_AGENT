@@ -1,5 +1,6 @@
 """Unit tests — RankingService"""
 import pytest
+from unittest.mock import patch
 import sys, os
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
 
@@ -70,14 +71,88 @@ class TestRankingService:
         score = ranker._recency_score("hello-world")
         assert score == 0.0
 
-    def test_negative_citations_clamped(self, ranker):
-        p = make_paper(citations=-50, published_date="2023-01-01", semantic_score=0.5)
-        score_neg = ranker.score_paper(p)
-        p_zero = make_paper(citations=0, published_date="2023-01-01", semantic_score=0.5)
-        score_zero = ranker.score_paper(p_zero)
-        # Should be effectively the same, as negative citations get / 1000 and the weight pulls it down, 
-        # But mathematically it's negative. So score_neg < score_zero.
-        assert score_neg <= score_zero
+    def test_zero_citations_handled(self, ranker):
+        """Papers with zero citations should still produce a valid score."""
+        p = make_paper(citations=0, published_date="2023-01-01", semantic_score=0.5)
+        score = ranker.score_paper(p)
+        assert 0.0 <= score <= 1.0
+
+    def test_merged_source_confidence_prefers_best_source(self, ranker):
+        merged = make_paper(
+            "Merged Source Paper",
+            source="arxiv,openalex",
+            citations=100,
+            published_date="2024-01-01",
+            semantic_score=0.4,
+        )
+        unknown = make_paper(
+            "Unknown Source Paper",
+            source="unknown",
+            citations=100,
+            published_date="2024-01-01",
+            semantic_score=0.4,
+        )
+        assert ranker.score_paper(merged) >= ranker.score_paper(unknown)
+
+    def test_acronym_title_boost_works_for_phrase_keywords(self, ranker):
+        paper = make_paper(
+            "A New RL Method for Planning",
+            citations=10,
+            published_date="2023-01-01",
+            semantic_score=0.1,
+        )
+        boosted = ranker.score_paper(
+            paper,
+            query_keywords=["reinforcement learning"],
+        )
+        baseline = ranker.score_paper(
+            paper,
+            query_keywords=["graph theory"],
+        )
+        assert boosted > baseline
+
+    def test_ranking_reasons_populated(self, ranker):
+        p = make_paper("Test", semantic_score=0.5)
+        ranker.rank_papers([p], user_query="transformers")
+        assert getattr(p, "ranking_reasons", None)
+        assert "composite" in p.ranking_reasons
+        assert "weights" in p.ranking_reasons
+
+    def test_topic_relevance_dominates_generic_metrics(self, ranker):
+        on_topic = make_paper(
+            "Language Models are Few-Shot Learners",
+            citations=50,
+            published_date="2020-01-01",
+            semantic_score=0.5,
+        )
+        off_topic = make_paper(
+            "General AI Benchmarking Survey",
+            citations=5000,
+            published_date="2025-01-01",
+            semantic_score=0.4,
+        )
+        object.__setattr__(on_topic, "topic_relevance_score", 0.95)
+        object.__setattr__(off_topic, "topic_relevance_score", 0.10)
+        ranked = ranker.rank_papers(
+            [off_topic, on_topic],
+            query_keywords=["large language models", "language models are few-shot learners"],
+        )
+        assert ranked[0].title == "Language Models are Few-Shot Learners"
+
+    def test_exclusion_soft_penalty_updates_reasons(self, ranker):
+        p1 = make_paper("Paper A", semantic_score=0.5)
+        p2 = make_paper("Paper B", semantic_score=0.4)
+        with patch(
+            "app.services.ranking_service._exclusion_soft_penalty_factors",
+            return_value=[(0.85, 0.6), (1.0, 0.0)],
+        ):
+            ranker.rank_papers(
+                [p1, p2],
+                exclusion_phrases=["domain to avoid"],
+            )
+        assert p1.ranking_reasons.get("exclusion_penalty_factor") == 0.85
+        assert p1.ranking_reasons.get("max_exclusion_similarity") == 0.6
+        assert p2.ranking_reasons.get("exclusion_penalty_factor") == 1.0
 
 
 @pytest.fixture

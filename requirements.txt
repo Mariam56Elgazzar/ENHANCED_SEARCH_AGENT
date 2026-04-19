@@ -3,6 +3,7 @@ python-dotenv
 requests
 pandas
 numpy
+sentence-transformers>=2.2.0
 
 # UI
 streamlit

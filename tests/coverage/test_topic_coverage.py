@@ -102,7 +102,7 @@ def _build_report(topic_entry: dict, results: dict) -> dict:
     Given a ground-truth topic entry and search results, compute all
     recall/coverage metrics and return as a structured report dict.
     """
-    retrieved_papers = results.get("papers", [])
+    retrieved_papers = results.get("ranked_papers") or results.get("papers", [])
     retrieved_titles = [p.title for p in retrieved_papers]
     all_titles_str   = "\n  ".join(retrieved_titles) or "  (none)"
 
@@ -118,7 +118,7 @@ def _build_report(topic_entry: dict, results: dict) -> dict:
     total_found   = len(must_found) + len(should_found)
     total_recall  = total_found / total_gt if total_gt else 1.0
 
-    sources = list({p.source for p in retrieved_papers})
+    sources = list({src.strip() for p in retrieved_papers for src in p.source.split(",") if src.strip()})
     source_spread = len(sources)
 
     must_mrr = _compute_mrr(retrieved_titles, must_kws)
@@ -157,7 +157,7 @@ def _build_report(topic_entry: dict, results: dict) -> dict:
 
 def _print_report(report: dict):
     """Pretty-print a coverage report to stdout."""
-    sep = "─" * 70
+    sep = "-" * 70
     print(f"\n{sep}")
     print(f"  TOPIC : {report['topic'].upper()}")
     print(f"  DESC  : {report['description']}")
@@ -168,25 +168,25 @@ def _print_report(report: dict):
     print(f"  Total retrieved : {report['total_retrieved']}  /  pool={report['total_pool']}")
     print()
     m = report["must"]
-    print(f"  ✅ MUST-FIND recall  : {m['recall_%']}%  "
+    print(f"  [PASS] MUST-FIND recall  : {m['recall_%']}%  "
           f"({len(m['found'])}/{len(m['targets'])}) | MRR: {m['mrr']}")
     if m["missed"]:
-        print(f"     ❌ Missed : {m['missed']}")
+        print(f"     [FAIL] Missed : {m['missed']}")
     if m["found"]:
-        print(f"     ✔  Found  : {m['found']}")
+        print(f"     [OK] Found  : {m['found']}")
     print()
     s = report["should"]
-    print(f"  📋 SHOULD-FIND recall: {s['recall_%']}%  "
+    print(f"  [INFO] SHOULD-FIND recall: {s['recall_%']}%  "
           f"({len(s['found'])}/{len(s['targets'])}) | MRR: {s['mrr']}")
     if s["missed"]:
-        print(f"     ❌ Missed : {s['missed']}")
+        print(f"     [FAIL] Missed : {s['missed']}")
     if s["found"]:
-        print(f"     ✔  Found  : {s['found']}")
+        print(f"     [OK] Found  : {s['found']}")
     print()
-    print(f"  🏆 TOTAL RECALL      : {report['total_recall_%']}%")
+    print(f"  [WIN] TOTAL RECALL      : {report['total_recall_%']}%")
     print(f"\n  Retrieved paper titles:")
     for t in report["retrieved_titles"]:
-        print(f"    • {t}")
+        print(f"    - {t}")
     print(sep)
 
 
@@ -319,17 +319,17 @@ def pytest_sessionfinish_hook_coverage():
             overall_should.append(report["should"]["recall_%"])
             all_reports.append(report)
         except Exception as e:
-            print(f"\n  ⚠️  ERROR for '{entry['topic']}': {e}")
+            print(f"\n  [ERROR] for '{entry['topic']}': {e}")
         elapsed = time.time() - t0
-        print(f"  ⏱  {elapsed:.1f}s")
+        print(f"  [TIME] {elapsed:.1f}s")
 
     if overall_must:
         avg_must   = sum(overall_must)   / len(overall_must)
         avg_should = sum(overall_should) / len(overall_should)
-        print("\n" + "═" * 70)
-        print(f"  📊 AVERAGE MUST-FIND   RECALL : {avg_must:.1f}%")
-        print(f"  📊 AVERAGE SHOULD-FIND RECALL : {avg_should:.1f}%")
-        print("═" * 70)
+        print("\n" + "=" * 70)
+        print(f"  [STATS] AVERAGE MUST-FIND   RECALL : {avg_must:.1f}%")
+        print(f"  [STATS] AVERAGE SHOULD-FIND RECALL : {avg_should:.1f}%")
+        print("=" * 70)
 
         # Save JSON report
         report_path = os.path.join(
@@ -337,7 +337,7 @@ def pytest_sessionfinish_hook_coverage():
         )
         with open(report_path, "w", encoding="utf-8") as f:
             json.dump(all_reports, f, indent=2)
-        print(f"\n  💾 Full report saved to: {os.path.abspath(report_path)}")
+        print(f"\n  [SAVE] Full report saved to: {os.path.abspath(report_path)}")
 
 
 if __name__ == "__main__":
